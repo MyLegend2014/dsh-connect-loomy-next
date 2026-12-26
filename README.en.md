@@ -16,6 +16,10 @@ multiplier display and visibility toggles.
   "check-in" endpoint, so this plugin does not pretend to offer one).
 - **Model catalog & multipliers**: prefers `/models` and falls back to `/desktop/models`, enriched
   with multipliers from Loomy's local cache. Per-model visibility checkboxes apply immediately.
+- **Capabilities tab**: the settings page has four tabs (Accounts & Credits / Models / Capabilities /
+  Diagnostics). The Capabilities tab offers immediate-effect switches: composer points readout,
+  readout seat (model picker vs stats dock), refresh cadence, sidebar panel entry, and post-turn
+  points backfill.
 
 ## Adding credentials
 

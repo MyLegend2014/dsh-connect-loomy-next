@@ -6,10 +6,12 @@ import type {} from '@deepseek-ai/dsh-host-webserver'
 import {
   DEFAULT_LOOMY_VERSION,
   LOOMY_BASE_URL,
+  LOOMY_DEFAULT_REFRESH_INTERVAL_MINUTES,
   LOOMY_PROVIDER,
   PLUGIN_ID,
+  defaultCapabilityPreferences,
 } from './shared.ts'
-import type { LoomyProbeResult, LoomyWebModel } from './shared.ts'
+import type { LoomyCapabilityPreferences, LoomyProbeResult, LoomyWebModel } from './shared.ts'
 import { AccountStore, accountLabel, readDesktopPlaintext } from './auth.ts'
 import type { ResolvedAccount } from './auth.ts'
 import {
@@ -20,7 +22,7 @@ import {
   readLocalModelCache,
 } from './catalog.ts'
 import { LoomyUpstreamClient } from './upstream.ts'
-import { createLoomyShim } from './shim.ts'
+import { createLoomyShim, DEFAULT_MAX_CONCURRENT_PER_ACCOUNT } from './shim.ts'
 import { createLoomyAdapter } from './adapter.ts'
 import { registerLoomyStatusRoutes } from './web-status.ts'
 
@@ -36,6 +38,12 @@ export const DEFAULT_CONFIG = {
   defaultReasoningEffort: '',
   baseURL: LOOMY_BASE_URL,
   loomyVersion: DEFAULT_LOOMY_VERSION,
+  showPointsInMainUi: false,
+  creditPosition: 'composer' as 'composer' | 'stats',
+  refreshIntervalMinutes: LOOMY_DEFAULT_REFRESH_INTERVAL_MINUTES,
+  sidebarPanel: false,
+  cacheUsageBackfill: false,
+  maxConcurrentPerAccount: DEFAULT_MAX_CONCURRENT_PER_ACCOUNT,
 }
 
 const rawConfigSchema = z.object({
@@ -47,6 +55,12 @@ const rawConfigSchema = z.object({
   defaultReasoningEffort: z.string().default(DEFAULT_CONFIG.defaultReasoningEffort).description('Default reasoning effort (empty = upstream default)'),
   baseURL: z.string().default(DEFAULT_CONFIG.baseURL).description('Loomy OpenAI-compatible upstream base URL'),
   loomyVersion: z.string().default(DEFAULT_CONFIG.loomyVersion).description('loomy-version tracing header value'),
+  showPointsInMainUi: z.boolean().default(DEFAULT_CONFIG.showPointsInMainUi).description('Show the Loomy credits readout in the conversation UI when Loomy is the selected provider'),
+  creditPosition: z.union([z.const('composer'), z.const('stats')]).default(DEFAULT_CONFIG.creditPosition).description('Which composer seat renders the credits readout'),
+  refreshIntervalMinutes: z.number().default(DEFAULT_CONFIG.refreshIntervalMinutes).description('Credits readout refresh interval in minutes'),
+  sidebarPanel: z.boolean().default(DEFAULT_CONFIG.sidebarPanel).description('Expose the Loomy Next page as a right-sidebar panel entry'),
+  cacheUsageBackfill: z.boolean().default(DEFAULT_CONFIG.cacheUsageBackfill).description('Refresh credits after each completed chat turn'),
+  maxConcurrentPerAccount: z.number().default(DEFAULT_CONFIG.maxConcurrentPerAccount).description('Max in-flight Loomy chat requests per account (default 3; excess requests queue FIFO)'),
 })
 
 export const Config = typeof (rawConfigSchema as { volatile?: () => unknown }).volatile === 'function'
@@ -95,6 +109,26 @@ export function normalizeConfig(raw: unknown): ConfigShape {
     defaultReasoningEffort: typeof rec.defaultReasoningEffort === 'string' ? rec.defaultReasoningEffort : '',
     baseURL: typeof rec.baseURL === 'string' && rec.baseURL.trim() !== '' ? rec.baseURL.trim() : DEFAULT_CONFIG.baseURL,
     loomyVersion: typeof rec.loomyVersion === 'string' && rec.loomyVersion.trim() !== '' ? rec.loomyVersion.trim() : DEFAULT_CONFIG.loomyVersion,
+    showPointsInMainUi: rec.showPointsInMainUi === true,
+    creditPosition: rec.creditPosition === 'stats' ? 'stats' : 'composer',
+    refreshIntervalMinutes: typeof rec.refreshIntervalMinutes === 'number' && Number.isFinite(rec.refreshIntervalMinutes) && rec.refreshIntervalMinutes > 0
+      ? rec.refreshIntervalMinutes
+      : DEFAULT_CONFIG.refreshIntervalMinutes,
+    sidebarPanel: rec.sidebarPanel === true,
+    cacheUsageBackfill: rec.cacheUsageBackfill === true,
+    maxConcurrentPerAccount: typeof rec.maxConcurrentPerAccount === 'number' && Number.isFinite(rec.maxConcurrentPerAccount) && rec.maxConcurrentPerAccount >= 1
+      ? Math.min(64, Math.trunc(rec.maxConcurrentPerAccount))
+      : DEFAULT_CONFIG.maxConcurrentPerAccount,
+  }
+}
+
+export function capabilitiesOf(cfg: ConfigShape): LoomyCapabilityPreferences {
+  return {
+    showPointsInMainUi: cfg.showPointsInMainUi,
+    creditPosition: cfg.creditPosition,
+    refreshIntervalMinutes: cfg.refreshIntervalMinutes,
+    sidebarPanel: cfg.sidebarPanel,
+    cacheUsageBackfill: cfg.cacheUsageBackfill,
   }
 }
 
@@ -291,6 +325,7 @@ export function apply(ctx: Context, config: ConfigShape = DEFAULT_CONFIG): void 
     loomyVersion: () => current().loomyVersion,
     resolveAccounts: enabledAccounts,
     poolEnabled: () => current().poolEnabled,
+    maxConcurrentPerAccount: () => current().maxConcurrentPerAccount,
     upstream,
     logger: ctx.logger,
   })
@@ -305,6 +340,7 @@ export function apply(ctx: Context, config: ConfigShape = DEFAULT_CONFIG): void 
         followDesktopClient: current().followDesktopClient,
         gatewayBaseUrl: `${gatewayRef.baseUrl()}/v1`,
         models: webModelRows(),
+        capabilities: capabilitiesOf(current()),
         ...(lastProbe !== undefined ? { lastProbe } : {}),
       }),
       baseURL: () => current().baseURL,

@@ -13,7 +13,7 @@ import {
   LOOMY_BASE_URL,
   DEFAULT_LOOMY_VERSION,
 } from './shared.ts'
-import type { LoomyCreditsView, LoomyProbeResult, LoomyStatusView, LoomyWebModel } from './shared.ts'
+import type { LoomyCapabilityPreferences, LoomyCreditsView, LoomyProbeResult, LoomyStatusView, LoomyWebModel } from './shared.ts'
 import type { AccountStore, ResolvedAccount } from './auth.ts'
 import { accountLabel, extractSessionInput, maskPhone, maskSession } from './auth.ts'
 import { LoomyUpstreamClient, LoomyUpstreamError, buildLoomyTracingHeaders } from './upstream.ts'
@@ -27,6 +27,7 @@ export interface WebStatusDeps {
     followDesktopClient: boolean
     gatewayBaseUrl: string
     models: LoomyWebModel[]
+    capabilities: LoomyCapabilityPreferences
     lastProbe?: LoomyProbeResult
   }
   baseURL: () => string
@@ -39,7 +40,11 @@ export interface WebStatusDeps {
 }
 
 const CREDITS_TTL_MS = 60_000
-const ALLOWED_SETTING_FIELDS = new Set(['poolEnabled', 'followDesktopClient', 'disabledModels', 'defaultReasoningEffort', 'enabled'])
+const ALLOWED_SETTING_FIELDS = new Set([
+  'poolEnabled', 'followDesktopClient', 'disabledModels', 'defaultReasoningEffort', 'enabled',
+  'showPointsInMainUi', 'creditPosition', 'refreshIntervalMinutes', 'sidebarPanel', 'cacheUsageBackfill',
+])
+const BOOLEAN_SETTING_FIELDS = ['poolEnabled', 'followDesktopClient', 'enabled', 'showPointsInMainUi', 'sidebarPanel', 'cacheUsageBackfill']
 
 function safeMessage(error: unknown): string {
   return (error instanceof Error ? error.message : String(error))
@@ -141,6 +146,7 @@ export function createWebStatusHandler(deps: WebStatusDeps): (req: IncomingMessa
       ...(resolved.desktopSourceLabel !== undefined ? { desktopSourceLabel: resolved.desktopSourceLabel } : {}),
       ...(resolved.desktopProblem !== undefined ? { desktopProblem: resolved.desktopProblem } : {}),
       models: extra.models,
+      capabilities: extra.capabilities,
       modelCount: extra.models.filter(m => m.enabled).length,
       accounts,
       ...(extra.lastProbe !== undefined ? { lastProbe: extra.lastProbe } : {}),
@@ -203,6 +209,12 @@ export function createWebStatusHandler(deps: WebStatusDeps): (req: IncomingMessa
           await deps.refreshCatalog()
           return json(res, ok ? 200 : 404, { ok, status: await buildStatus(false) })
         }
+        if (action === 'prefer') {
+          const id = typeof body.id === 'string' ? body.id : ''
+          const ok = await deps.accountStore.prefer(id)
+          await deps.refreshCatalog()
+          return json(res, ok ? 200 : 404, { ok, status: await buildStatus(false) })
+        }
         if (action === 'rename') {
           const id = typeof body.id === 'string' ? body.id : ''
           const ok = await deps.accountStore.rename(id, typeof body.name === 'string' ? body.name : '')
@@ -219,8 +231,14 @@ export function createWebStatusHandler(deps: WebStatusDeps): (req: IncomingMessa
         if (field === 'disabledModels' && (!Array.isArray(value) || !value.every(v => typeof v === 'string'))) {
           return json(res, 400, { error: 'disabledModels must be string[]' })
         }
-        if (['poolEnabled', 'followDesktopClient', 'enabled'].includes(field) && typeof value !== 'boolean') {
+        if (BOOLEAN_SETTING_FIELDS.includes(field) && typeof value !== 'boolean') {
           return json(res, 400, { error: `${field} must be boolean` })
+        }
+        if (field === 'creditPosition' && value !== 'composer' && value !== 'stats') {
+          return json(res, 400, { error: 'creditPosition must be "composer" or "stats"' })
+        }
+        if (field === 'refreshIntervalMinutes' && (typeof value !== 'number' || !Number.isFinite(value) || value <= 0)) {
+          return json(res, 400, { error: 'refreshIntervalMinutes must be a positive number' })
         }
         await deps.writeSetting(field, value)
         return json(res, 200, { ok: true, value, status: await buildStatus(false) })

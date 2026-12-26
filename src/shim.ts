@@ -14,7 +14,9 @@ import type { LoomyCatalog } from './catalog.ts'
 import type { ResolvedAccount } from './auth.ts'
 import { LoomyUpstreamClient, LoomyUpstreamError } from './upstream.ts'
 import { LOOMY_BASE_URL } from './shared.ts'
+import { AccountConcurrencyGate } from './concurrency.ts'
 
+export const DEFAULT_MAX_CONCURRENT_PER_ACCOUNT = 3
 const REQUEST_BODY_LIMIT = 64 * 1024 * 1024
 const REQUEST_TIMEOUT_MS = 20 * 60 * 1000
 
@@ -32,6 +34,8 @@ export interface LoomyShimOptions {
   /** Enabled accounts in priority order (store accounts + optional desktop plaintext). */
   resolveAccounts: () => Promise<ResolvedAccount[]>
   poolEnabled: () => boolean
+  /** Max in-flight upstream chat requests per account (default 3; Loomy busy-limit is around 5). */
+  maxConcurrentPerAccount?: () => number
   upstream?: LoomyUpstreamClient
   logger?: { warn(...args: unknown[]): void; info?(...args: unknown[]): void }
   onAccountEvent?: (event: { accountId: string; ok: boolean; error?: string }) => void
@@ -198,6 +202,7 @@ async function forwardGuardedSse(
 export function createLoomyShim(options: LoomyShimOptions): LoomyShim {
   const secret = randomBytes(32).toString('base64url')
   const upstream = options.upstream ?? new LoomyUpstreamClient({ loomyVersion: options.loomyVersion })
+  const gate = new AccountConcurrencyGate(() => options.maxConcurrentPerAccount?.() ?? DEFAULT_MAX_CONCURRENT_PER_ACCOUNT)
   let lastAccountId: string | undefined
 
   const server = createServer((req, res) => {
@@ -273,7 +278,12 @@ export function createLoomyShim(options: LoomyShimOptions): LoomyShim {
         lastError = new Error('request aborted')
         break
       }
+      let releaseSlot: (() => void) | undefined
       try {
+        // Per-account concurrency gate: queue when this account already has
+        // MAX concurrent upstream chat calls in flight, so a burst of parallel
+        // DSH requests does not trip Loomy's ~5-concurrency busy 429.
+        releaseSlot = await gate.acquire(account.id, signal)
         const response = await upstream.chatCompletions(
           account.credential.session,
           JSON.parse(prepared),
@@ -304,6 +314,10 @@ export function createLoomyShim(options: LoomyShimOptions): LoomyShim {
         }
         return
       } catch (error) {
+        if (signal.aborted || (error instanceof Error && error.name === 'AbortError')) {
+          lastError = error
+          break
+        }
         lastError = error
         const message = error instanceof Error ? error.message : String(error)
         options.onAccountEvent?.({ accountId: account.id, ok: false, error: message })
@@ -311,9 +325,14 @@ export function createLoomyShim(options: LoomyShimOptions): LoomyShim {
         const canFailover = options.poolEnabled() && (!isLoomy || error.sessionDead || error.retryable)
         options.logger?.warn(`dsh-connect-loomy-next: chat via account ${account.id} failed (${message})${canFailover && index + 1 < candidates.length ? '; trying next pool account' : ''}`)
         if (!canFailover) break
+      } finally {
+        // Hold the slot for the whole stream; release on completion, error,
+        // failover, or client abort.
+        releaseSlot?.()
       }
     }
 
+    if (signal.aborted || res.destroyed || res.writableEnded) return
     const status = errorStatusOf(lastError)
     const message = lastError instanceof Error ? lastError.message : 'Loomy request failed'
     json(res, status, {

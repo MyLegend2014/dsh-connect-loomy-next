@@ -78,6 +78,40 @@ export interface LoomyProbeResult {
   at: number
 }
 
+/** Where the Loomy credits readout is shown inside the conversation UI. */
+export type LoomyCreditPosition = 'composer' | 'stats'
+
+/**
+ * User-toggled capability preferences (the "能力" settings tab). Every field
+ * applies immediately when clicked, matching dsh-connect-trae's conventions.
+ */
+export interface LoomyCapabilityPreferences {
+  /** Show the Loomy credits pill in the conversation UI when Loomy is selected. */
+  showPointsInMainUi: boolean
+  /** Which composer seat renders the credits pill: model-picker row vs stats dock. */
+  creditPosition: LoomyCreditPosition
+  /** How often the composer credits readout re-fetches balances (minutes). */
+  refreshIntervalMinutes: number
+  /** Also expose the Loomy page as a right-sidebar panel entry. */
+  sidebarPanel: boolean
+  /** Cache usage backfill: when on, credits are refreshed after every chat turn. */
+  cacheUsageBackfill: boolean
+}
+
+/** Allowed refresh interval choices for the credits readout. */
+export const LOOMY_REFRESH_INTERVAL_CHOICES = [0.5, 1, 2, 5, 10, 15, 30, 60] as const
+export const LOOMY_DEFAULT_REFRESH_INTERVAL_MINUTES = 2
+
+export function defaultCapabilityPreferences(): LoomyCapabilityPreferences {
+  return {
+    showPointsInMainUi: false,
+    creditPosition: 'composer',
+    refreshIntervalMinutes: LOOMY_DEFAULT_REFRESH_INTERVAL_MINUTES,
+    sidebarPanel: false,
+    cacheUsageBackfill: false,
+  }
+}
+
 export interface LoomyStatusView {
   provider: string
   signedIn: boolean
@@ -92,6 +126,7 @@ export interface LoomyStatusView {
   models: LoomyWebModel[]
   modelCount: number
   accounts: LoomyAccountView[]
+  capabilities: LoomyCapabilityPreferences
   lastProbe?: LoomyProbeResult
   problem?: string
 }

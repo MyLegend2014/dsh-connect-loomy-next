@@ -42,7 +42,19 @@ describe('web status routes security and session redaction', () => {
         storedAccounts = doc.accounts.map(a => ({ id: a.id, label: a.name ?? a.id, source: 'store', disabled: a.disabled === true, credential: { session: a.session } }))
         return { accounts: storedAccounts, desktopDetected: false }
       },
-      statusExtra: () => ({ poolEnabled: true, followDesktopClient: true, gatewayBaseUrl: 'http://127.0.0.1:1234/v1', models: [] }),
+      statusExtra: () => ({
+        poolEnabled: true,
+        followDesktopClient: true,
+        gatewayBaseUrl: 'http://127.0.0.1:1234/v1',
+        models: [],
+        capabilities: {
+          showPointsInMainUi: false,
+          creditPosition: 'composer',
+          refreshIntervalMinutes: 2,
+          sidebarPanel: false,
+          cacheUsageBackfill: false,
+        },
+      }),
       baseURL: () => 'https://loomyad.xunfei.cn/api/v1',
       loomyVersion: () => '2.0.2',
       writeSetting: async () => {},

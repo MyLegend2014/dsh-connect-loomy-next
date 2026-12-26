@@ -9,8 +9,10 @@ protocol / utility ideas from open-source Loomy integrations.
 MIT License — Copyright (c) 2026 LaoDing (`dingminhua`)
 https://github.com/dingminhua/dsh-connect-trae
 
-Architecture modeled: Host/Client dual-bundle layout (`lib/index.js` + `window.__ModuleLoader__` client
-entry), `settings.section` settings page registration, loopback shim pattern with per-process secret.
+Architecture modeled and direct reuse (MIT): Host/Client dual-bundle layout, `settings.section` settings page registration,
+loopback shim pattern with per-process secret, plus the client presentation files `src/client/styles.ts`
+(`TRAE_CARD_CSS` / `COMPOSER_POINTS_CSS`), `src/client/series-layout.ts`, `src/client/popover.ts`,
+`src/client/BusyOverlay.tsx` and `src/client/plugin-icon.tsx` adapted for Loomy.
 
 ## dsh-connect-workbuddy
 
@@ -34,6 +36,9 @@ https://github.com/diudiu62/dsh-connect-desktop
 
 Reference for Loomy platform API envelope conventions (`token:` header vs `Authorization: Bearer`,
 `100002` session-expired envelope, `/points/records` balance buckets).
+
+Directly reused CSS class vocabulary: all client UI uses the same `dsm-trae-*` classes and DOM hierarchy as
+the reference project's settings section, tab strip, panels, preference rows, model list and composer credits popover.
 
 ---
 

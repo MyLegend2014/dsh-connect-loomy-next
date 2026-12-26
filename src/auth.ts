@@ -316,6 +316,21 @@ export class AccountStore {
     })
   }
 
+  /** Move one account to the front (first enabled account serves requests first). */
+  async prefer(id: string): Promise<boolean> {
+    return this.enqueue(async () => {
+      const doc = await this.read()
+      const index = doc.accounts.findIndex(a => a.id === id)
+      if (index < 0) return false
+      if (index !== 0) {
+        const [account] = doc.accounts.splice(index, 1)
+        if (account !== undefined) doc.accounts.unshift(account)
+        await this.persist(doc)
+      }
+      return true
+    })
+  }
+
   async rename(id: string, name: string): Promise<boolean> {
     return this.enqueue(async () => {
       const doc = await this.read()
