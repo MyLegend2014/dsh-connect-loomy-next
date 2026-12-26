@@ -1,0 +1,121 @@
+{
+  "name": "dsh-connect-loomy-next",
+  "displayName": "DSH Connect Loomy Next",
+  "description": "把本机登录的 Loomy（讯飞办公助手）聊天模型接入 DeepSeek Harness：多账号池自动切换、积分余额与流水概览、模型倍率与倍率筛选，支持 macOS 与 Windows 客户端登录态，运行期不弹钥匙串授权框。",
+  "version": "0.1.0",
+  "author": "MyLegend",
+  "license": "MIT",
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "loomy",
+    "iflytek",
+    "model-provider",
+    "usage",
+    "credits"
+  ],
+  "type": "module",
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0",
+    "dsh": ">=0.1.7-rc.1 <0.5.0-0"
+  },
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "icon": "icons/dsh-connect-loomy-next-128.png",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./client": "./lib/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "icons",
+    "scripts/import-local-session.mjs",
+    "cordis.patch.yml",
+    "screenshots.json",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "THIRD_PARTY_NOTICES.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "prepack": "npm run build",
+    "build": "tsdown",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.client.json",
+    "check": "pnpm run typecheck && pnpm run test && pnpm run build",
+    "import-local": "node scripts/import-local-session.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-locale"
+      ],
+      "platform": "web"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MyLegend2014/dsh-connect-loomy-next.git"
+  },
+  "homepage": "https://github.com/MyLegend2014/dsh-connect-loomy-next#readme",
+  "bugs": {
+    "url": "https://github.com/MyLegend2014/dsh-connect-loomy-next/issues"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": ">=4.0.1-rc.1 <5.0.0",
+    "@deepseek-ai/dsh-attachment": ">=0.1.7-rc.1 <0.5.0-0",
+    "@deepseek-ai/dsh-client-locale": ">=0.1.7-rc.1 <0.5.0-0",
+    "@deepseek-ai/dsh-client-ui-settings": ">=0.1.7-rc.1 <0.5.0-0",
+    "@deepseek-ai/dsh-client-ui-slots": ">=0.1.7-rc.1 <0.5.0-0",
+    "@deepseek-ai/dsh-host-webserver": ">=0.1.7-rc.1 <0.5.0-0",
+    "@deepseek-ai/dsh-llm": ">=0.1.7-rc.1 <0.5.0-0",
+    "@deepseek-ai/dsh-llm-pi-ai": ">=0.1.7-rc.1 <0.5.0-0",
+    "@deepseek-ai/dsh-settings": ">=0.1.7-rc.1 <0.5.0-0",
+    "@deepseek-ai/schemastery": ">=3.18.1-rc.1 <4.0.0",
+    "@earendil-works/pi-ai": ">=0.85.0 <0.88.0 || >=1.0.0-0 <2.0.0",
+    "react": "^18.2.0 || ^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-attachment": { "optional": true },
+    "@deepseek-ai/dsh-client-locale": { "optional": true },
+    "@deepseek-ai/dsh-client-ui-settings": { "optional": true },
+    "@deepseek-ai/dsh-client-ui-slots": { "optional": true },
+    "@deepseek-ai/dsh-settings": { "optional": true },
+    "@earendil-works/pi-ai": { "optional": true },
+    "react": { "optional": true }
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "4.2.1",
+    "@deepseek-ai/dsh-attachment": "0.3.0-rc.5",
+    "@deepseek-ai/dsh-client-locale": "0.3.0-rc.5",
+    "@deepseek-ai/dsh-client-ui-settings": "0.3.0-rc.5",
+    "@deepseek-ai/dsh-client-ui-slots": "0.3.0-rc.5",
+    "@deepseek-ai/dsh-host-webserver": "0.3.0-rc.5",
+    "@deepseek-ai/dsh-llm": "0.3.0-rc.5",
+    "@deepseek-ai/dsh-llm-pi-ai": "0.3.0-rc.5",
+    "@deepseek-ai/dsh-settings": "0.3.0-rc.5",
+    "@deepseek-ai/schemastery": "3.20.1",
+    "@earendil-works/pi-ai": "1.9.0",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^22.20.0",
+    "@types/react": "~19.3.1",
+    "@types/react-dom": "~19.3.0",
+    "jsdom": "^25.0.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tsdown": "^0.22.2",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.8"
+  }
+}
