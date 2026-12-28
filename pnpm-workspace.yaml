@@ -4,4 +4,4 @@ ignoredBuiltDependencies:
   - protobufjs
 
 allowBuilds:
-  protobufjs: set this to true or false
+  protobufjs: false
